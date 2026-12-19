@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="記帳HK">
+<meta name="theme-color" content="#f7f4ee">
+<title>ReceiptGPT HK</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+:root{--bg:#f7f4ee;--card:#fff;--ink:#2b2a28;--sub:#8a847a;--gold:#b08d57;--line:#ebe5d8;--red:#c4553d;--green:#4f8a6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang HK","Noto Sans TC",sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 6px}
+header h1{font-size:18px;margin:0;letter-spacing:1px}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:#eadfc8;color:#7a5d2c;margin-left:8px}
+.badge.on{background:#d7eadf;color:#2f6a4a}
+.icon-btn{border:0;background:none;font-size:20px;color:var(--ink)}
+#wallets{display:flex;gap:12px;overflow-x:auto;padding:8px 18px 12px;scroll-snap-type:x mandatory}
+.wc{min-width:200px;scroll-snap-align:start;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 2px 10px #0000000d;border:1px solid var(--line)}
+.wc.low{border-color:var(--red);box-shadow:0 0 0 3px #c4553d2b,0 0 18px #c4553d55;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px #c4553d14,0 0 8px #c4553d33}}
+.wc .n{color:var(--sub);font-size:13px}.wc .b{font-size:26px;font-weight:700;margin:2px 0}
+.wc .warn{color:var(--red);font-size:12px;font-weight:600}.wc .st{font-size:12px;color:var(--sub)}
+.wc button{margin-top:8px;width:100%}
+main{padding:0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fdfcf9;font:inherit;color:var(--ink);margin-bottom:8px}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+button.p,button.s{border:0;border-radius:12px;padding:11px 14px;font:inherit;font-weight:600}
+button.p{background:var(--gold);color:#fff}button.s{background:#efe8d8;color:#6b5328}button.d{background:#f6dcd5;color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 13px;border-radius:99px;background:#f3eee2;border:1px solid var(--line);position:relative}
+.chip i{position:absolute;top:-6px;right:-4px;background:var(--red);color:#fff;border-radius:99px;font-style:normal;font-size:11px;width:18px;height:18px;text-align:center;line-height:18px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fffffff2;backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;font-size:11px;color:var(--sub);padding:4px}
+nav button b{display:block;font-size:20px;font-weight:400}nav button.on{color:var(--gold);font-weight:700}
+.tx{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tx:last-child{border:0}.tx .m{flex:1;min-width:0}.tx .m div:first-child{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .m small{color:var(--sub)}.amt{font-weight:700}.neg{color:var(--ink)}.pos{color:var(--green)}.tr{color:var(--sub)}
+.sum{display:flex;gap:10px}.sum .card{flex:1;margin:0}.sum b{font-size:20px;display:block}.sum small{color:var(--sub)}
+.modal{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;z-index:9}
+.modal>div{background:var(--bg);width:100%;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#2b2a28;color:#fff;padding:10px 16px;border-radius:14px;z-index:99;max-width:90%;display:none;font-size:14px}
+.chat{max-height:260px;overflow:auto;margin-bottom:8px}.bub{padding:8px 12px;border-radius:14px;margin:6px 0;max-width:88%;white-space:pre-wrap}
+.bub.u{background:#efe8d8;margin-left:auto}.bub.a{background:#fff;border:1px solid var(--line)}
+label small{color:var(--sub)}canvas{max-height:260px}
+@media(min-width:720px){main,#wallets,header{max-width:760px;margin-left:auto;margin-right:auto}}
+</style>
+</head>
+<body>
+<header><div><h1 style="display:inline">🧾 ReceiptGPT HK</h1><span id="mode" class="badge"></span></div><button class="icon-btn" onclick="refresh(true)" title="重新整理">↻</button></header>
+<div id="wallets"></div>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<div id="modal" class="modal" style="display:none" onclick="if(event.target===this)closeModal()"><div id="mbody"></div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=['餐飲','交通','購物','娛樂','生活','醫療','住屋','薪金','未記錄調整','其他'];
+const r2=n=>Math.round(n*100)/100, fm=n=>'$'+r2(Number(n)||0).toLocaleString('en-HK');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const S={cfg:JSON.parse(localStorage.rg_cfg||'{}'),data:{wallets:[],transactions:[],shortcuts:[]},tab:'add',f:{},chat:[],charts:[],edit:false,pending:null};
+const isDemo=()=>!S.cfg.url;
+const W=id=>S.data.wallets.find(w=>w.id===id)||{name:id||'?',id};
+const wopts=(sel,skip)=>S.data.wallets.filter(w=>w.id!==skip).map(w=>`<option value="${w.id}" ${w.id===sel?'selected':''}>${esc(w.name)}</option>`).join('');
+const copts=sel=>CATS.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
+
+/* ---------- Toast / Modal ---------- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3800)}
+function modal(h){$('#mbody').innerHTML=h;$('#modal').style.display='flex'}
+function closeModal(){$('#modal').style.display='none'}
+
+/* ---------- API 層（雲端 / 本地 Demo） ---------- */
+async function call(body){
+  if(isDemo())return demoCall(body);
+  const r=await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:S.cfg.token})});
+  const j=await r.json();if(!j.ok)throw new Error(j.message||'失敗');
+  if(j.snapshot){S.data=j.snapshot;}
+  return j;
+}
+async function refresh(show){
+  try{
+    if(isDemo()){loadDemo()}
+    else{const r=await fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'token='+encodeURIComponent(S.cfg.token||''));const j=await r.json();if(!j.ok)throw new Error(j.message);S.data=j.snapshot}
+    if(show)toast('已同步');
+  }catch(e){toast('同步失敗：'+e.message)}
+  render();
+}
+async function act(body,after){
+  try{const j=await call(body);toast(j.message||'完成');render();after&&after(j);return j}
+  catch(e){toast('⚠ '+e.message)}
+}
+
+/* ---------- Demo 本地引擎 ---------- */
+function loadDemo(){
+  let d=localStorage.rg_demo;
+  if(!d){
+    d={wallets:[{id:'cash',name:'現金',type:'cash',initialBalance:500,threshold:'',icon:'💴'},{id:'octopus',name:'實體八達通',type:'octopus',initialBalance:120,threshold:50,icon:'🐙'},{id:'bank',name:'銀行戶口',type:'bank',initialBalance:15000,threshold:'',icon:'🏦'},{id:'ewallet',name:'電子支付',type:'ewallet',initialBalance:800,threshold:'',icon:'📱'}],
+      transactions:[],shortcuts:[{id:'sc1',label:'茶記早餐',type:'expense',amount:35,category:'餐飲',wallet:'cash',merchant:'茶記'},{id:'sc2',label:'巴士 $6.5',type:'expense',amount:6.5,category:'交通',wallet:'octopus',merchant:'巴士'},{id:'sc3',label:'港鐵 $12',type:'expense',amount:12,category:'交通',wallet:'octopus',merchant:'港鐵'}]};
+    localStorage.rg_demo=JSON.stringify(d);
+  }else d=JSON.parse(d);
+  S.data=d;demoRecalc();
+}
+function demoRecalc(){
+  const b={};S.data.wallets.forEach(w=>b[w.id]=Number(w.initialBalance)||0);
+  S.data.transactions.forEach(t=>{const a=+t.amount;if(t.type==='expense')b[t.wallet]-=a;else if(t.type==='income')b[t.wallet]+=a;else if(t.type==='transfer'){b[t.wallet]-=a;if(t.toWallet in b)b[t.toWallet]+=a}});
+  S.data.wallets.forEach(w=>w.balance=r2(b[w.id]));
+}
+function saveDemo(){demoRecalc();localStorage.rg_demo=JSON.stringify(S.data)}
+function dMsg(t){const w=W(t.wallet);if(t.type==='transfer'){const o=W(t.toWallet);return `已轉帳：${w.name} → ${o.name} $${t.amount}（不計開支）`}return `已記帳：${w.name} ${t.type==='income'?'+':'-'}$${t.amount}（${t.merchant||t.category}），餘額 ${fm(w.balance)}`}
+function dAdd(o){const t={id:Math.random().toString(36).slice(2,10),timestamp:new Date().toISOString(),date:o.date||today(),type:o.type||'expense',amount:r2(Math.abs(+o.amount)),currency:'HKD',merchant:o.merchant||'',category:o.category||'其他',wallet:o.wallet||'cash',toWallet:o.toWallet||'',note:o.note||'',receiptUrl:'',source:o.source||'manual'};if(!(t.amount>0))throw new Error('金額無效');S.data.transactions.push(t);saveDemo();return t}
+function demoParse(s){
+  const m=s.match(/(\d+(\.\d+)?)/);if(!m)throw new Error('未能識別金額');
+  const wal=/八達通|octopus/i.test(s)?'octopus':/payme|支付|信用卡|apple ?pay/i.test(s)?'ewallet':/銀行|轉數/.test(s)?'bank':'cash';
+  const cat=/巴士|港鐵|地鐵|小巴|的士|交通/.test(s)?'交通':/茶記|飯|麵|餐|咖啡|茶|食/.test(s)?'餐飲':/戲|遊戲|唱/.test(s)?'娛樂':/超市|買|衣/.test(s)?'購物':'其他';
+  return{amount:+m[1],wallet:wal,category:cat,merchant:s.replace(/[\d.]+|現金|八達通|payme|\$/gi,'').trim()||cat,type:/薪|收入|人工/.test(s)?'income':'expense'};
+}
+async function demoCall(b){
+  const D=S.data;let message='';
+  switch(b.mode){
+    case 'text':message=dMsg(dAdd({...demoParse(b.text),source:'text'}));break;
+    case 'image':throw new Error('示範模式未能 AI 掃單，請先連線設定');
+    case 'manual':message=dMsg(dAdd(b));break;
+    case 'transfer':message=dMsg(dAdd({type:'transfer',amount:b.amount,wallet:b.from,toWallet:b.to,category:'轉帳',merchant:b.note||'轉帳',note:b.note}));break;
+    case 'reconcile':{const w=W(b.wallet),diff=r2(b.actualBalance-w.balance);if(!diff)message='對數完成，帳面一致';else{dAdd({type:diff<0?'expense':'income',amount:Math.abs(diff),merchant:'未記錄小額'+(diff<0?'支出':'收入'),category:'未記錄調整',wallet:w.id,source:'reconcile'});message=`對數完成：${w.name} 補記 ${diff<0?'-':'+'}$${Math.abs(diff)}`}break}
+    case 'delete':D.transactions=D.transactions.filter(t=>t.id!==b.id);saveDemo();message='已刪除';break;
+    case 'update':{const t=D.transactions.find(t=>t.id===b.id);Object.assign(t,b.fields);t.amount=Math.abs(+t.amount);saveDemo();message='已更新';break}
+    case 'wallet':{const w=W(b.id);['name','initialBalance','threshold'].forEach(k=>k in b&&(w[k]=b[k]));saveDemo();message='錢包已更新';break}
+    case 'shortcut':if(b.action==='delete')D.shortcuts=D.shortcuts.filter(s=>s.id!==b.id);else D.shortcuts.push({...b.shortcut,id:'s'+Date.now()});saveDemo();message='捷徑已更新';break;
+    case 'ask':{const m=today().slice(0,7);const e=D.transactions.filter(t=>t.type==='expense'&&t.date.startsWith(m));message=`（示範模式）本月支出 ${fm(e.reduce((a,t)=>a+ +t.amount,0))}，共 ${e.length} 筆。連線後可用 AI 詳細查帳。`}
+  }
+  return{ok:true,message};
+}
+
+/* ---------- 統計 ---------- */
+const ym=()=>today().slice(0,7);
+const monthExp=()=>S.data.transactions.filter(t=>t.type==='expense'&&t.date.startsWith(ym()));
+const sumA=a=>r2(a.reduce((s,t)=>s+ +t.amount,0));
+
+/* ---------- 渲染 ---------- */
+const TABS=[['add','✏️','記帳'],['tr','🔁','轉帳'],['bill','🧾','帳單'],['stat','📊','分析'],['set','⚙️','設定']];
+function render(){
+  $('#mode').textContent=isDemo()?'Demo 本地':'已連線';$('#mode').className='badge'+(isDemo()?'':' on');
+  $('#nav').innerHTML=TABS.map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="S.tab='${t[0]}';render();scrollTo(0,0)"><b>${t[1]}</b>${t[2]}</button>`).join('');
+  const octT=sumA(monthExp().filter(t=>t.wallet==='octopus'&&t.category==='交通'));
+  $('#wallets').innerHTML=S.data.wallets.map(w=>{
+    const phys=w.type==='cash'||w.type==='octopus',low=w.type==='octopus'&&w.threshold!==''&&+w.balance<+w.threshold;
+    return `<div class="wc ${low?'low':''}"><div class="n">${w.icon||''} ${esc(w.name)}</div><div class="b">${fm(w.balance)}</div>
+    ${low?`<div class="warn">⚠ 低於 ${fm(w.threshold)}，記得增值</div>`:''}
+    ${w.type==='octopus'?`<div class="st">本月交通費 ${fm(octT)}</div>`:''}
+    ${phys?`<button class="s" onclick="reconcileUI('${w.id}')">一鍵對數校準</button>`:''}</div>`}).join('');
+  $('#app').innerHTML=({add:vAdd,tr:vTr,bill:vBill,stat:vStat,set:vSet})[S.tab]();
+  if(S.tab==='stat')drawCharts();
+}
+function sumCards(){const m=monthExp();return `<div class="sum"><div class="card"><small>本月開支（不含轉帳）</small><b>${fm(sumA(m))}</b></div><div class="card"><small>本月收入</small><b class="pos">${fm(sumA(S.data.transactions.filter(t=>t.type==='income'&&t.date.startsWith(ym()))))}</b></div></div>`}
+
+function txForm(p,o,btn){
+  return `<input id="${p}m" placeholder="商戶 / 項目" value="${esc(o.merchant)}">
+  <div class="row"><input id="${p}a" type="number" step="0.1" inputmode="decimal" placeholder="金額 HK$" value="${esc(o.amount)}"><select id="${p}t"><option value="expense" ${o.type!=='income'?'selected':''}>支出</option><option value="income" ${o.type==='income'?'selected':''}>收入</option></select></div>
+  <div class="row"><select id="${p}c">${copts(o.category)}</select><select id="${p}w">${wopts(o.wallet)}</select></div>
+  <input id="${p}d" type="date" value="${o.date||today()}"><input id="${p}n" placeholder="備註" value="${esc(o.note)}">${btn}`;
+}
+function rf(p){return{merchant:$('#'+p+'m').value,amount:+$('#'+p+'a').value,type:$('#'+p+'t').value,category:$('#'+p+'c').value,wallet:$('#'+p+'w').value,date:$('#'+p+'d').value,note:$('#'+p+'n').value}}
+
+function vAdd(){
+  const pend=S.pending;
+  return sumCards()+`
+  <div class="card"><h3>🗣 廣東話快記</h3><div class="row"><input id="qt" placeholder="例：茶記 54 現金、搭巴士 6.5 八達通" onkeydown="event.key==='Enter'&&quickText()"><button class="p" style="flex:0 0 70px" onclick="quickText()">記</button></div></div>
+  <div class="card"><h3>📷 AI 掃單</h3><input id="img" type="file" accept="image/*" onchange="scan(this.files[0])">
+  ${pend?`<div style="margin-top:8px"><small style="color:var(--sub)">AI 已識別，請檢查後送出</small>${txForm('p_',pend,`<div class="row"><button class="p" onclick="submitPending()">確認入帳</button><button class="s" onclick="S.pending=null;render()">取消</button></div>`)}</div>`:''}</div>
+  <div class="card"><h3>⚡ 常用捷徑 <button class="icon-btn" style="float:right;font-size:14px;color:var(--gold)" onclick="S.edit=!S.edit;render()">${S.edit?'完成':'管理'}</button></h3>
+  <div class="chips">${S.data.shortcuts.map(s=>`<div class="chip" onclick="${S.edit?'':`runSc('${s.id}')`}">${esc(s.label)}<small style="color:var(--sub)"> ${esc(W(s.wallet).name)}</small>${S.edit?`<i onclick="event.stopPropagation();delSc('${s.id}')">×</i>`:''}</div>`).join('')}</div></div>
+  <div class="card"><h3>✍️ 手動記帳</h3>${txForm('m_',{},`<div class="row"><button class="p" onclick="manual()">入帳</button><button class="s" onclick="saveSc()">存為捷徑</button></div>`)}</div>`;
+}
+function vTr(){
+  const pre=(l,f,t,a)=>`<button class="s" onclick="$('#tf').value='${f}';$('#tt').value='${t}';$('#tn').value='${l}'">${l}</button>`;
+  return `<div class="card"><h3>🔁 轉帳 / 提款 / 增值</h3><small style="color:var(--sub)">只調整兩個錢包餘額，不計入每月開支。</small>
+  <div class="chips" style="margin:8px 0">${pre('銀行提款至現金','bank','cash')}${pre('現金增值八達通','cash','octopus')}${pre('自動增值八達通','bank','octopus')}${pre('轉入電子支付','bank','ewallet')}</div>
+  <div class="row"><select id="tf">${wopts('bank')}</select><select id="tt">${wopts('cash')}</select></div>
+  <input id="ta" type="number" step="0.1" inputmode="decimal" placeholder="金額 HK$"><input id="tn" placeholder="備註">
+  <button class="p" style="width:100%" onclick="doTransfer()">確認轉帳</button></div>
+  <div class="card"><h3>最近轉帳</h3>${S.data.transactions.filter(t=>t.type==='transfer').slice(-6).reverse().map(txRow).join('')||'<small>未有記錄</small>'}</div>`;
+}
+function txRow(t){
+  const tr=t.type==='transfer',s=tr?'':t.type==='income'?'+':'-';
+  return `<div class="tx" onclick="editTx('${t.id}')"><div class="m"><div>${esc(t.merchant||t.category)}</div><small>${t.date} · ${esc(tr?W(t.wallet).name+' → '+W(t.toWallet).name:t.category+' · '+W(t.wallet).name)}</small></div>
+  ${t.receiptUrl?`<a href="${esc(t.receiptUrl)}" target="_blank" onclick="event.stopPropagation()">🖼</a>`:''}<div class="amt ${tr?'tr':t.type==='income'?'pos':'neg'}">${s}${fm(t.amount)}</div></div>`;
+}
+function filtered(){
+  const f=S.f,k=(f.k||'').toLowerCase();
+  return S.data.transactions.filter(t=>(!f.w||t.wallet===f.w||t.toWallet===f.w)&&(!f.c||t.category===f.c)&&(!f.from||t.date>=f.from)&&(!f.to||t.date<=f.to)&&(!k||(t.merchant+t.note+t.category).toLowerCase().includes(k))).slice().sort((a,b)=>(b.date+b.timestamp).localeCompare(a.date+a.timestamp));
+}
+function vBill(){
+  const f=S.f,l=filtered();
+  return `<div class="card"><h3>🔎 篩選</h3><input placeholder="關鍵字" value="${esc(f.k)}" oninput="S.f.k=this.value;list()">
+  <div class="row"><select onchange="S.f.w=this.value;list()"><option value="">所有錢包</option>${wopts(f.w)}</select><select onchange="S.f.c=this.value;list()"><option value="">所有分類</option>${copts(f.c)}<option ${f.c==='轉帳'?'selected':''}>轉帳</option></select></div>
+  <div class="row"><input type="date" value="${f.from||''}" onchange="S.f.from=this.value;list()"><input type="date" value="${f.to||''}" onchange="S.f.to=this.value;list()"></div></div>
+  <div class="card" id="bl">${billList(l)}</div>`;
+}
+function billList(l){return `<small style="color:var(--sub)">${l.length} 筆</small>`+l.slice(0,200).map(txRow).join('')}
+function list(){$('#bl').innerHTML=billList(filtered())}
+
+function vStat(){
+  return `<div class="card"><h3>本月分類</h3><canvas id="c1"></canvas></div><div class="card"><h3>付款方式佔比</h3><canvas id="c2"></canvas></div><div class="card"><h3>每日支出（近 30 日）</h3><canvas id="c3"></canvas></div>
+  <div class="card"><h3>💬 AI 查帳</h3><div class="chat" id="chat">${chatHtml()}</div><div class="row"><input id="q" placeholder="例：今個月食飯用咗幾多？" onkeydown="event.key==='Enter'&&ask()"><button class="p" style="flex:0 0 70px" onclick="ask()">問</button></div></div>`;
+}
+const chatHtml=()=>S.chat.map(c=>`<div class="bub ${c.r}">${esc(c.t)}</div>`).join('');
+function drawCharts(){
+  S.charts.forEach(c=>c.destroy());S.charts=[];
+  const m=monthExp(),pal=['#b08d57','#7fa68e','#c4553d','#6f8bb0','#d6b86a','#9a7fb0','#8a847a','#e2a07a'];
+  const grp=(a,k)=>{const o={};a.forEach(t=>o[k(t)]=(o[k(t)]||0)+ +t.amount);return o};
+  const pie=(id,o)=>S.charts.push(new Chart($(id),{type:'doughnut',data:{labels:Object.keys(o),datasets:[{data:Object.values(o).map(r2),backgroundColor:pal}]},options:{plugins:{legend:{position:'bottom'}}}}));
+  pie('#c1',grp(m,t=>t.category));pie('#c2',grp(m,t=>W(t.wallet).name));
+  const days=[...Array(30)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-29+i);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)});
+  const g=grp(S.data.transactions.filter(t=>t.type==='expense'),t=>t.date);
+  S.charts.push(new Chart($('#c3'),{type:'line',data:{labels:days.map(d=>d.slice(5)),datasets:[{data:days.map(d=>r2(g[d]||0)),borderColor:'#b08d57',backgroundColor:'#b08d5733',fill:true,tension:.3}]},options:{plugins:{legend:{display:false}}}}));
+}
+function vSet(){
+  const c=S.cfg;
+  return `<div class="card"><h3>☁️ 連線設定</h3><small style="color:var(--sub)">留空 = 本地 Demo 模式</small>
+  <input id="su" placeholder="Apps Script Web App URL（…/exec）" value="${esc(c.url)}"><input id="stk" type="password" placeholder="SECRET_TOKEN" value="${esc(c.token)}">
+  <div class="row"><button class="p" onclick="saveCfg()">儲存並同步</button>${isDemo()?`<button class="d s" onclick="if(confirm('重設 Demo 資料？')){delete localStorage.rg_demo;refresh()}">重設 Demo</button>`:''}</div></div>
+  <div class="card"><h3>👛 錢包設定</h3>${S.data.wallets.map(w=>`<div class="row" style="align-items:center"><div style="flex:1.2">${w.icon||''} ${esc(w.name)}</div><input type="number" placeholder="起始餘額" title="起始餘額" value="${w.initialBalance}" onchange="act({mode:'wallet',id:'${w.id}',initialBalance:+this.value})">${w.type==='octopus'?`<input type="number" placeholder="提醒門檻" title="提醒門檻" value="${w.threshold}" onchange="act({mode:'wallet',id:'${w.id}',threshold:+this.value})">`:'<div></div>'}</div>`).join('')}<small style="color:var(--sub)">左：起始餘額　右：八達通提醒門檻</small></div>
+  <div class="card"><h3>📦 備份匯出</h3><div class="row"><button class="s" onclick="exportCSV()">匯出 CSV</button><button class="s" onclick="exportJSON()">匯出 JSON</button></div></div>`;
+}
+
+/* ---------- 動作 ---------- */
+function quickText(){const v=$('#qt').value.trim();if(v)act({mode:'text',text:v},()=>{$('#qt').value=''})}
+function manual(){const o=rf('m_');act({mode:'manual',...o,source:'manual'},()=>render())}
+function runSc(id){const s=S.data.shortcuts.find(x=>x.id===id);act({mode:'manual',type:s.type,amount:s.amount,category:s.category,wallet:s.wallet,merchant:s.merchant,source:'shortcut'})}
+function delSc(id){act({mode:'shortcut',action:'delete',id})}
+function saveSc(){const o=rf('m_');if(!o.amount)return toast('請先填金額');const l=prompt('捷徑名稱',o.merchant||o.category);if(l)act({mode:'shortcut',shortcut:{label:l,type:o.type,amount:o.amount,category:o.category,wallet:o.wallet,merchant:o.merchant}})}
+function doTransfer(){const f=$('#tf').value,t=$('#tt').value;if(f===t)return toast('轉出同轉入唔可以相同');act({mode:'transfer',from:f,to:t,amount:+$('#ta').value,note:$('#tn').value},()=>{$('#ta').value=''})}
+function reconcileUI(id){const w=W(id);modal(`<h3>對數校準：${esc(w.name)}</h3><p>帳面餘額 ${fm(w.balance)}。請輸入錢包／八達通實際餘額，差額會補記為「未記錄調整」。</p><input id="ra" type="number" step="0.1" inputmode="decimal" placeholder="實際餘額"><button class="p" style="width:100%" onclick="act({mode:'reconcile',wallet:'${id}',actualBalance:+$('#ra').value},closeModal)">確認對數</button>`)}
+function editTx(id){
+  const t=S.data.transactions.find(x=>x.id===id);
+  modal(`<h3>修改記錄</h3>${t.type==='transfer'?`<p>${esc(W(t.wallet).name)} → ${esc(W(t.toWallet).name)}</p><input id="e_a" type="number" value="${t.amount}"><input id="e_n" value="${esc(t.note)}">`:txForm('e_',t,'')}
+  ${t.receiptUrl?`<p><a href="${esc(t.receiptUrl)}" target="_blank">🖼 查看 Google Drive 收據原圖</a></p>`:''}
+  <div class="row"><button class="p" onclick="saveEdit('${id}','${t.type}')">儲存</button><button class="s d" onclick="if(confirm('確定刪除？'))act({mode:'delete',id:'${id}'},closeModal)">刪除</button></div>`);
+}
+function saveEdit(id,type){
+  const fields=type==='transfer'?{amount:+$('#e_a').value,note:$('#e_n').value}:rf('e_');
+  act({mode:'update',id,fields},closeModal);
+}
+async function ask(){
+  const q=$('#q').value.trim();if(!q)return;S.chat.push({r:'u',t:q});$('#q').value='';$('#chat').innerHTML=chatHtml()+'<div class="bub a">思考緊…</div>';
+  try{const j=await call({mode:'ask',question:q});S.chat.push({r:'a',t:j.message})}catch(e){S.chat.push({r:'a',t:'⚠ '+e.message})}
+  $('#chat').innerHTML=chatHtml();$('#chat').scrollTop=1e9;
+}
+
+/* ---------- 掃單 ---------- */
+function compress(file){return new Promise((res,rej)=>{const im=new Image,u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8).split(',')[1]);URL.revokeObjectURL(u)};im.onerror=rej;im.src=u})}
+async function scan(file){
+  if(!file)return;if(isDemo())return toast('示範模式未能 AI 掃單，請先於設定連線');
+  toast('AI 識別中…');
+  try{const b64=await compress(file);const j=await call({mode:'image',dryRun:true,imageBase64:b64,mimeType:'image/jpeg'});
+    const p=j.parsed;S.pending={merchant:p.merchant,amount:p.amount,type:p.type==='income'?'income':'expense',category:p.category,wallet:S.data.wallets.some(w=>w.id===p.wallet)?p.wallet:'cash',date:p.date,note:p.note,img:b64};render();toast('識別完成，請檢查')}
+  catch(e){toast('⚠ '+e.message)}
+}
+function submitPending(){const o=rf('p_');act({mode:'manual',...o,source:'image',imageBase64:S.pending.img,mimeType:'image/jpeg'},()=>{S.pending=null;render()})}
+
+/* ---------- 設定 / 匯出 ---------- */
+function saveCfg(){S.cfg={url:$('#su').value.trim(),token:$('#stk').value.trim()};localStorage.rg_cfg=JSON.stringify(S.cfg);refresh(true)}
+function dl(name,type,txt){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+function exportCSV(){
+  const H=['date','type','amount','currency','merchant','category','wallet','toWallet','note','receiptUrl'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=S.data.transactions.map(t=>H.map(h=>q(h==='wallet'||h==='toWallet'?(t[h]?W(t[h]).name:''):t[h])).join(','));
+  dl(`receiptgpt_${today()}.csv`,'text/csv;charset=utf-8','\uFEFF'+H.join(',')+'\r\n'+rows.join('\r\n'));
+}
+function exportJSON(){dl(`receiptgpt_${today()}.json`,'application/json',JSON.stringify(S.data,null,2))}
+
+/* ---------- 下拉重新整理 ---------- */
+let y0=null;addEventListener('touchstart',e=>{y0=scrollY===0?e.touches[0].clientY:null},{passive:true});
+addEventListener('touchend',e=>{if(y0!==null&&e.changedTouches[0].clientY-y0>110)refresh(true);y0=null});
+refresh();
+</script>
+</body>
+</html>
